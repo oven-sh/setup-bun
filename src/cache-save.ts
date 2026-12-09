@@ -5,7 +5,7 @@ import { getCacheKey } from "./utils";
 (async () => {
   const state: CacheState = JSON.parse(getState("cache"));
   if (state.cacheEnabled && !state.cacheHit) {
-    const cacheKey = getCacheKey(state.url);
+    const cacheKey = getCacheKey(state.url, state.bunPath);
 
     try {
       await saveCache([state.bunPath], cacheKey);

@@ -89,11 +89,20 @@ export default async (options: Input): Promise<Output> => {
 
   if (!revision) {
     if (cacheEnabled) {
-      const cacheKey = getCacheKey(url);
+      const cacheKey = getCacheKey(url, bunPath);
 
       const cacheRestored = await restoreCache([bunPath], cacheKey);
       if (cacheRestored) {
-        revision = await getRevision(bunPath);
+        let unusable = false;
+        try {
+          revision = await getRevision(bunPath);
+        } catch {
+          // getRevision throws when the binary is missing or not executable,
+          // e.g. when the cache entry was saved by a runner with a different
+          // workspace layout and extracted somewhere else.
+          unusable = true;
+          revision = undefined;
+        }
         if (revision) {
           const expectedVersion = extractVersionFromUrl(url);
           const [actualVersion] = revision.split("+");
@@ -111,9 +120,13 @@ export default async (options: Input): Promise<Output> => {
             cacheHit = true;
             info(`Using a cached version of Bun: ${revision}`);
           }
+        } else if (unusable) {
+          warning(
+            `Restored cache entry did not yield a usable Bun binary at ${bunPath}. It may have been saved by a runner with a different workspace layout. Re-downloading.`,
+          );
         } else {
           warning(
-            `Found a cached version of Bun: ${revision} (but it appears to be corrupted?)`,
+            `Cached Bun at ${bunPath} appears to be corrupted. Re-downloading.`,
           );
         }
       }
