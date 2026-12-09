@@ -2,14 +2,23 @@ import { debug, warning } from "@actions/core";
 import { info } from "node:console";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync } from "node:fs";
-import { resolve, basename } from "node:path";
+import { resolve, basename, relative, sep } from "node:path";
 import { compareVersions, validate } from "compare-versions";
 
 // First Bun version that ships native Windows ARM64 binaries.
 const WINDOWS_ARM64_MIN_VERSION = "1.3.10";
 
-export function getCacheKey(url: string): string {
-  return `bun-${createHash("sha1").update(url).digest("base64")}`;
+export function getCacheKey(url: string, bunPath: string): string {
+  // @actions/cache archives files as path.relative(GITHUB_WORKSPACE, file)
+  // with separators normalized to "/", so the archive member — and therefore
+  // where a restored entry lands — depends on the saving runner's workspace
+  // layout. Fold that member path into the key so entries are only shared
+  // between runners with an identical layout.
+  const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
+  const member = relative(workspace, bunPath).split(sep).join("/");
+  const hash = (value: string) =>
+    createHash("sha1").update(value).digest("base64");
+  return `bun-${hash(url)}-${hash(member)}`;
 }
 
 export function extractVersionFromUrl(url: string): string | undefined {

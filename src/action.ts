@@ -89,7 +89,7 @@ export default async (options: Input): Promise<Output> => {
 
   if (!revision) {
     if (cacheEnabled) {
-      const cacheKey = getCacheKey(url);
+      const cacheKey = getCacheKey(url, bunPath);
 
       const cacheRestored = await restoreCache([bunPath], cacheKey);
       if (cacheRestored) {

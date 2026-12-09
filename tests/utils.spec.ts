@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
-import { extractVersionFromUrl, getArchitecture, getAvx2, hasNativeWindowsArm64 } from "../src/utils";
+import { extractVersionFromUrl, getArchitecture, getAvx2, getCacheKey, hasNativeWindowsArm64 } from "../src/utils";
 import * as core from "@actions/core";
 
 describe("extractVersionFromUrl", () => {
@@ -193,5 +193,56 @@ describe("getAvx2", () => {
     expect(getAvx2("linux", "aarch64")).toBe(true);
     expect(getAvx2("darwin", "arm64")).toBe(true);
     expect(getAvx2("darwin", "aarch64")).toBe(true);
+  });
+});
+
+describe("getCacheKey", () => {
+  const url =
+    "https://github.com/oven-sh/bun/releases/download/bun-v1.2.21/bun-linux-x64.zip";
+  const bunPath = "/home/runner/.bun/bin/bun";
+
+  afterEach(() => {
+    delete process.env.GITHUB_WORKSPACE;
+  });
+
+  it("should produce the same key for the same workspace layout", () => {
+    process.env.GITHUB_WORKSPACE = "/runner/_work/repo/repo";
+    expect(getCacheKey(url, bunPath)).toBe(getCacheKey(url, bunPath));
+  });
+
+  it("should produce different keys for different workspace layouts", () => {
+    process.env.GITHUB_WORKSPACE = "/runner/_work/repo/repo";
+    const eksDocker = getCacheKey(url, bunPath);
+
+    process.env.GITHUB_WORKSPACE = "/home/runner/_work/repo/repo";
+    const arcDocker = getCacheKey(url, bunPath);
+
+    expect(eksDocker).not.toBe(arcDocker);
+  });
+
+  it("should produce different keys for workspaces at different depths", () => {
+    process.env.GITHUB_WORKSPACE = "/runner/_work/repo/repo";
+    const shallow = getCacheKey(url, bunPath);
+
+    process.env.GITHUB_WORKSPACE = "/runner/_work/org/repo/repo";
+    const deep = getCacheKey(url, bunPath);
+
+    expect(shallow).not.toBe(deep);
+  });
+
+  it("should produce different keys for different download URLs", () => {
+    process.env.GITHUB_WORKSPACE = "/runner/_work/repo/repo";
+    const x64 = getCacheKey(url, bunPath);
+    const baseline = getCacheKey(
+      "https://github.com/oven-sh/bun/releases/download/bun-v1.2.21/bun-linux-x64-baseline.zip",
+      bunPath,
+    );
+
+    expect(x64).not.toBe(baseline);
+  });
+
+  it("should keep the bun- key prefix", () => {
+    process.env.GITHUB_WORKSPACE = "/runner/_work/repo/repo";
+    expect(getCacheKey(url, bunPath)).toMatch(/^bun-/);
   });
 });
