@@ -34,6 +34,11 @@ inputs:
     required: false
     description: "The scope for authenticating with the package registry."
     deprecationMessage: "Use 'registries' input instead."
+  prefer-path:
+    required: false
+    type: boolean
+    default: false
+    description: Prefer a matching Bun on PATH when an exact version is requested.
   no-cache:
     required: false
     type: boolean

@@ -1,8 +1,9 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import {
   mkdirSync,
   readdirSync,
+  realpathSync,
   symlinkSync,
   renameSync,
   copyFileSync,
@@ -18,6 +19,8 @@ import { saveState } from "@actions/core";
 import { addExtension, extractVersionFromUrl, getCacheKey } from "./utils";
 import { getDownloadUrl } from "./download-url";
 import { cwd } from "node:process";
+import { which } from "@actions/io";
+import { validateStrict } from "compare-versions";
 
 export type Input = {
   customUrl?: string;
@@ -27,6 +30,7 @@ export type Input = {
   avx2?: boolean;
   profile?: boolean;
   registries?: Registry[];
+  preferPath?: boolean;
   noCache?: boolean;
   token?: string;
 };
@@ -46,13 +50,32 @@ export type CacheState = {
   url: string;
 };
 
-export default async (options: Input): Promise<Output> => {
-  const bunfigPath = join(cwd(), "bunfig.toml");
-  writeBunfig(bunfigPath, options.registries);
+async function findBunOnPath({ preferPath, customUrl, version }: Input) {
+  if (!preferPath || customUrl || !validateStrict(version)) return;
 
-  const url = await getDownloadUrl(options);
-  const cacheEnabled = isCacheEnabled(options);
+  try {
+    const bunPath = await which("bun");
+    const bunxPath = await which("bunx");
+    // Only reuse a complete installation. Never write to the runner's bin directory.
+    if (
+      !isAbsolute(bunPath) ||
+      !isAbsolute(bunxPath) ||
+      realpathSync(bunPath) !== realpathSync(bunxPath)
+    ) {
+      return;
+    }
 
+    const revision = await getRevision("bun");
+    if (revision && isVersionMatch(revision, version)) {
+      return { bunPath, revision };
+    }
+  } catch {
+    // A broken installation on PATH should not prevent normal setup.
+    return;
+  }
+}
+
+function prepareInstallPath() {
   const binPath = join(homedir(), ".bun", "bin");
   try {
     mkdirSync(binPath, { recursive: true });
@@ -74,20 +97,31 @@ export default async (options: Input): Promise<Output> => {
     }
   }
 
-  let revision: string | undefined;
-  let cacheHit = false;
+  return bunPath;
+}
+
+export default async (options: Input): Promise<Output> => {
+  const bunfigPath = join(cwd(), "bunfig.toml");
+  writeBunfig(bunfigPath, options.registries);
+
+  const url = await getDownloadUrl(options);
+  const cacheEnabled = isCacheEnabled(options);
+  const fromPath = await findBunOnPath(options);
+  const bunPath = fromPath?.bunPath ?? prepareInstallPath();
+  let revision = fromPath?.revision;
 
   // Check if Bun executable already exists and matches requested version
-  if (!options.customUrl && existsSync(bunPath)) {
+  if (!revision && !options.customUrl && existsSync(bunPath)) {
     const existingRevision = await getRevision(bunPath);
     if (existingRevision && isVersionMatch(existingRevision, options.version)) {
       revision = existingRevision;
-      cacheHit = true; // Treat as cache hit to avoid unnecessary network requests
-      info(`Using existing Bun installation: ${revision}`);
     }
   }
 
-  if (!revision) {
+  let cacheHit = !!revision;
+  if (revision) {
+    info(`Using existing Bun installation: ${revision}`);
+  } else {
     if (cacheEnabled) {
       const cacheKey = getCacheKey(url);
 

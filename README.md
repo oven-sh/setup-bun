@@ -30,6 +30,19 @@ You can also explicitly specify a version:
     bun-version-file: ".bun-version"
 ```
 
+## Reusing Bun from PATH
+
+On runners with a trusted `PATH`, you can reuse a preinstalled Bun outside `~/.bun/bin`:
+
+```yaml
+- uses: oven-sh/setup-bun@v2
+  with:
+    bun-version: "1.3.10"
+    prefer-path: true
+```
+
+With an exact version and no `bun-download-url`, the action checks whether `bun` and `bunx` on `PATH` resolve to the same executable and runs it to verify the version. A match skips cache restoration and download. Otherwise, setup proceeds as usual.
+
 ## Using custom registries
 
 You can configure multiple package registries using the `registries` input. This supports both default and scoped registries with various authentication methods.
@@ -85,6 +98,7 @@ If you need to override the download URL, you can use the `bun-download-url` inp
 | `bun-download-url` | URL to download .zip file for Bun release                                         |                                          |                                                  |
 | `registry-url`     | Registry URL where some private package is stored.                                | `undefined`                              | `"https://npm.pkg.github.com/"`                  |
 | `scope`            | Scope for private packages.                                                       | `undefined`                              | `"@foo"`, `"@orgname"`                           |
+| `prefer-path`      | Prefer a matching Bun on `PATH` for exact versions.                               | `false`                                  | `true`, `false`                                  |
 | `no-cache`         | Disable caching of the downloaded executable.                                     | `false`                                  | `true`, `false`                                  |
 | `token`            | Personal access token (PAT) used to fetch tags from the `oven-sh/bun` repository. | `${{ github.token }}`                    | `${{ secrets.GITHUB_TOKEN }}`                    |
 

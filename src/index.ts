@@ -30,6 +30,7 @@ runAction({
     undefined,
   customUrl: getInput("bun-download-url") || undefined,
   registries: registries,
+  preferPath: getBooleanInput("prefer-path"),
   noCache: getBooleanInput("no-cache") || false,
   token: getInput("token"),
 })
