@@ -1,5 +1,4 @@
-import { debug, warning } from "@actions/core";
-import { info } from "node:console";
+import { debug, info, warning } from "@actions/core";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { resolve, basename } from "node:path";
@@ -171,10 +170,10 @@ export function readVersionFromFile(
     if (!silent) {
       warning(`Failed to read ${file}: ${message}`);
     }
-  } finally {
-    if (output) {
-      info(`Obtained version ${output} from ${file}`);
-      return output;
-    }
+  }
+
+  if (output) {
+    info(`Obtained version ${output} from ${file}`);
+    return output;
   }
 }

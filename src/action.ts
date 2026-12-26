@@ -17,6 +17,7 @@ import { writeBunfig } from "./bunfig";
 import { saveState } from "@actions/core";
 import { addExtension, extractVersionFromUrl, getCacheKey } from "./utils";
 import { getDownloadUrl } from "./download-url";
+import { reportEnvironmentSummary } from "./diagnostics";
 import { cwd } from "node:process";
 
 export type Input = {
@@ -47,6 +48,8 @@ export type CacheState = {
 };
 
 export default async (options: Input): Promise<Output> => {
+  await reportEnvironmentSummary();
+
   const bunfigPath = join(cwd(), "bunfig.toml");
   writeBunfig(bunfigPath, options.registries);
 
